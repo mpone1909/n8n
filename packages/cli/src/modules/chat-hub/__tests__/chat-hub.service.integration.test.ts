@@ -6,7 +6,7 @@ import { Container } from '@n8n/di';
 import { EventEmitter } from 'events';
 import type { Response } from 'express';
 import { mock } from 'jest-mock-extended';
-import { InstanceSettings, BinaryDataService } from 'n8n-core';
+import { InstanceSettings, BinaryDataService, Cipher } from 'n8n-core';
 import {
 	CHAT_TRIGGER_NODE_TYPE,
 	CHAT_NODE_TYPE,
@@ -31,6 +31,8 @@ import { ChatHubSessionRepository } from '../chat-session.repository';
 
 mockInstance(BinaryDataService);
 mockInstance(WorkflowExecutionService);
+const mockCipher = mockInstance(Cipher);
+mockCipher.encrypt.mockReturnValue('encrypted-metadata');
 
 beforeAll(async () => {
 	await testModules.loadModules(['chat-hub']);
@@ -982,19 +984,26 @@ describe('chatHub', () => {
 				// Second call: title generation (don't care in this test)
 				spyExecute.mockRejectedValue(Error());
 
-				await chatHubService.sendHumanMessage(mockResponse, member, {
-					userId: member.id,
-					sessionId,
-					messageId,
-					message: 'Test message',
-					model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
-					credentials: {
-						anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+				await chatHubService.sendHumanMessage(
+					mockResponse,
+					member,
+					{
+						userId: member.id,
+						sessionId,
+						messageId,
+						message: 'Test message',
+						model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
+						credentials: {
+							anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+						},
+						previousMessageId: null,
+						tools: [],
+						attachments: [],
 					},
-					previousMessageId: null,
-					tools: [],
-					attachments: [],
-				});
+					{
+						authToken: 'authtoken',
+					},
+				);
 
 				const messages = await retryUntil(async () => {
 					const messages = await messagesRepository.getManyBySessionId(sessionId);
@@ -1057,19 +1066,26 @@ describe('chatHub', () => {
 				// Second call: title generation (don't care in this test)
 				spyExecute.mockRejectedValue(Error());
 
-				await chatHubService.sendHumanMessage(mockResponse, member, {
-					userId: member.id,
-					sessionId,
-					messageId,
-					message: 'Test message',
-					model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
-					credentials: {
-						anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+				await chatHubService.sendHumanMessage(
+					mockResponse,
+					member,
+					{
+						userId: member.id,
+						sessionId,
+						messageId,
+						message: 'Test message',
+						model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
+						credentials: {
+							anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+						},
+						previousMessageId: null,
+						tools: [],
+						attachments: [],
 					},
-					previousMessageId: null,
-					tools: [],
-					attachments: [],
-				});
+					{
+						authToken: 'authtoken',
+					},
+				);
 
 				const messages = await retryUntil(async () => {
 					const messages = await messagesRepository.getManyBySessionId(sessionId);
@@ -1142,19 +1158,26 @@ describe('chatHub', () => {
 				// Second call: title generation (don't care in this test)
 				spyExecute.mockRejectedValue(Error());
 
-				await chatHubService.sendHumanMessage(mockResponse, member, {
-					userId: member.id,
-					sessionId,
-					messageId,
-					message: 'Test message',
-					model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
-					credentials: {
-						anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+				await chatHubService.sendHumanMessage(
+					mockResponse,
+					member,
+					{
+						userId: member.id,
+						sessionId,
+						messageId,
+						message: 'Test message',
+						model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
+						credentials: {
+							anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+						},
+						previousMessageId: null,
+						tools: [],
+						attachments: [],
 					},
-					previousMessageId: null,
-					tools: [],
-					attachments: [],
-				});
+					{
+						authToken: 'authtoken',
+					},
+				);
 
 				const messages = await retryUntil(async () => {
 					const messages = await messagesRepository.getManyBySessionId(sessionId);
@@ -1241,19 +1264,26 @@ describe('chatHub', () => {
 				// Second call: title generation (don't care in this test)
 				spyExecute.mockRejectedValue(Error());
 
-				await chatHubService.sendHumanMessage(mockResponse, member, {
-					userId: member.id,
-					sessionId,
-					messageId,
-					message: 'Test message',
-					model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
-					credentials: {
-						anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+				await chatHubService.sendHumanMessage(
+					mockResponse,
+					member,
+					{
+						userId: member.id,
+						sessionId,
+						messageId,
+						message: 'Test message',
+						model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
+						credentials: {
+							anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+						},
+						previousMessageId: null,
+						tools: [],
+						attachments: [],
 					},
-					previousMessageId: null,
-					tools: [],
-					attachments: [],
-				});
+					{
+						authToken: 'authtoken',
+					},
+				);
 
 				// Verify clearTimeout was called with the captured timeout ID
 				expect(capturedTimeoutId).not.toBeNull();
@@ -1320,19 +1350,26 @@ describe('chatHub', () => {
 				// Second call: title generation (don't care in this test)
 				spyExecute.mockRejectedValue(Error());
 
-				const messagePromise = chatHubService.sendHumanMessage(mockResponse, member, {
-					userId: member.id,
-					sessionId,
-					messageId,
-					message: 'Test message',
-					model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
-					credentials: {
-						anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+				const messagePromise = chatHubService.sendHumanMessage(
+					mockResponse,
+					member,
+					{
+						userId: member.id,
+						sessionId,
+						messageId,
+						message: 'Test message',
+						model: { provider: 'anthropic', model: 'claude-3-5-sonnet-20241022' },
+						credentials: {
+							anthropicApi: { id: anthropicCredential.id, name: anthropicCredential.name },
+						},
+						previousMessageId: null,
+						tools: [],
+						attachments: [],
 					},
-					previousMessageId: null,
-					tools: [],
-					attachments: [],
-				});
+					{
+						authToken: 'authtoken',
+					},
+				);
 
 				// Wait for the execution to be set up
 				await new Promise((resolve) => originalSetTimeout(resolve, 150));
@@ -1494,17 +1531,24 @@ describe('chatHub', () => {
 						return { executionId };
 					});
 
-					await chatHubService.sendHumanMessage(mockResponse, member, {
-						userId: member.id,
-						sessionId,
-						messageId,
-						message: 'Test message',
-						model: { provider: 'n8n', workflowId: workflow.id },
-						credentials: {},
-						previousMessageId: null,
-						tools: [],
-						attachments: [],
-					});
+					await chatHubService.sendHumanMessage(
+						mockResponse,
+						member,
+						{
+							userId: member.id,
+							sessionId,
+							messageId,
+							message: 'Test message',
+							model: { provider: 'n8n', workflowId: workflow.id },
+							credentials: {},
+							previousMessageId: null,
+							tools: [],
+							attachments: [],
+						},
+						{
+							authToken: 'authtoken',
+						},
+					);
 
 					const messages = await retryUntil(async () => {
 						const messages = await messagesRepository.getManyBySessionId(sessionId);
@@ -1604,17 +1648,24 @@ describe('chatHub', () => {
 						return { executionId };
 					});
 
-					await chatHubService.sendHumanMessage(mockResponse, member, {
-						userId: member.id,
-						sessionId,
-						messageId,
-						message: 'Test message',
-						model: { provider: 'n8n', workflowId: workflow.id },
-						credentials: {},
-						previousMessageId: null,
-						tools: [],
-						attachments: [],
-					});
+					await chatHubService.sendHumanMessage(
+						mockResponse,
+						member,
+						{
+							userId: member.id,
+							sessionId,
+							messageId,
+							message: 'Test message',
+							model: { provider: 'n8n', workflowId: workflow.id },
+							credentials: {},
+							previousMessageId: null,
+							tools: [],
+							attachments: [],
+						},
+						{
+							authToken: 'authtoken',
+						},
+					);
 
 					const messages = await retryUntil(async () => {
 						const messages = await messagesRepository.getManyBySessionId(sessionId);
@@ -1721,17 +1772,24 @@ describe('chatHub', () => {
 						return { executionId };
 					});
 
-					await chatHubService.sendHumanMessage(mockResponse, member, {
-						userId: member.id,
-						sessionId,
-						messageId,
-						message: 'Test message',
-						model: { provider: 'n8n', workflowId: workflow.id },
-						credentials: {},
-						previousMessageId: null,
-						tools: [],
-						attachments: [],
-					});
+					await chatHubService.sendHumanMessage(
+						mockResponse,
+						member,
+						{
+							userId: member.id,
+							sessionId,
+							messageId,
+							message: 'Test message',
+							model: { provider: 'n8n', workflowId: workflow.id },
+							credentials: {},
+							previousMessageId: null,
+							tools: [],
+							attachments: [],
+						},
+						{
+							authToken: 'authtoken',
+						},
+					);
 
 					const messages = await retryUntil(async () => {
 						const messages = await messagesRepository.getManyBySessionId(sessionId);
@@ -1873,17 +1931,24 @@ describe('chatHub', () => {
 						});
 					});
 
-					await chatHubService.sendHumanMessage(mockResponse, member, {
-						userId: member.id,
-						sessionId,
-						messageId,
-						message: 'Test message',
-						model: { provider: 'n8n', workflowId: workflow.id },
-						credentials: {},
-						previousMessageId: null,
-						tools: [],
-						attachments: [],
-					});
+					await chatHubService.sendHumanMessage(
+						mockResponse,
+						member,
+						{
+							userId: member.id,
+							sessionId,
+							messageId,
+							message: 'Test message',
+							model: { provider: 'n8n', workflowId: workflow.id },
+							credentials: {},
+							previousMessageId: null,
+							tools: [],
+							attachments: [],
+						},
+						{
+							authToken: 'authtoken',
+						},
+					);
 
 					const messages = await retryUntil(async () => {
 						const messages = await messagesRepository.getManyBySessionId(sessionId);
@@ -1985,17 +2050,24 @@ describe('chatHub', () => {
 						return { executionId };
 					});
 
-					await chatHubService.sendHumanMessage(mockResponse, member, {
-						userId: member.id,
-						sessionId,
-						messageId,
-						message: 'Test message',
-						model: { provider: 'n8n', workflowId: workflow.id },
-						credentials: {},
-						previousMessageId: null,
-						tools: [],
-						attachments: [],
-					});
+					await chatHubService.sendHumanMessage(
+						mockResponse,
+						member,
+						{
+							userId: member.id,
+							sessionId,
+							messageId,
+							message: 'Test message',
+							model: { provider: 'n8n', workflowId: workflow.id },
+							credentials: {},
+							previousMessageId: null,
+							tools: [],
+							attachments: [],
+						},
+						{
+							authToken: 'authtoken',
+						},
+					);
 
 					const messages = await retryUntil(async () => {
 						const messages = await messagesRepository.getManyBySessionId(sessionId);
@@ -2039,17 +2111,24 @@ describe('chatHub', () => {
 					);
 
 					await expect(
-						chatHubService.sendHumanMessage(mockResponse, member, {
-							userId: member.id,
-							sessionId,
-							messageId,
-							message: 'Test message',
-							model: { provider: 'n8n', workflowId: workflow.id },
-							credentials: {},
-							previousMessageId: null,
-							tools: [],
-							attachments: [],
-						}),
+						chatHubService.sendHumanMessage(
+							mockResponse,
+							member,
+							{
+								userId: member.id,
+								sessionId,
+								messageId,
+								message: 'Test message',
+								model: { provider: 'n8n', workflowId: workflow.id },
+								credentials: {},
+								previousMessageId: null,
+								tools: [],
+								attachments: [],
+							},
+							{
+								authToken: 'authtoken',
+							},
+						),
 					).rejects.toThrow('Chat Trigger node response mode must be set to');
 				});
 			});
