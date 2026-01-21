@@ -29,8 +29,8 @@ const onAddNew = () => {
 	emit('createEnable');
 };
 
-const onSearchChange = (search: string) => {
-	emit('searchChange', search);
+const onSearchChange = (value: string) => {
+	emit('searchChange', value);
 };
 </script>
 

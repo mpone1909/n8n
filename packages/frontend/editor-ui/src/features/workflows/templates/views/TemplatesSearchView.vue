@@ -203,16 +203,16 @@ const trackSearch = () => {
 	}
 };
 
-const onSearchInput = (searchText: string) => {
+const onSearchInput = (value: string) => {
 	loadingWorkflows.value = true;
 	loadingCollections.value = true;
-	search.value = searchText;
+	search.value = value;
 	void callDebounced(updateSearch, {
 		debounceTime: 500,
 		trailing: true,
 	});
 
-	if (searchText.length === 0) {
+	if (value.length === 0) {
 		trackSearch();
 	}
 };
