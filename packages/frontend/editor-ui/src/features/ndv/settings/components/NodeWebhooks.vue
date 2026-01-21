@@ -12,6 +12,7 @@ import { useClipboard } from '@/app/composables/useClipboard';
 import { useWorkflowHelpers } from '@/app/composables/useWorkflowHelpers';
 import type { INodeUi } from '@/Interface';
 import { computed, ref, watch } from 'vue';
+import { computedAsync } from '@vueuse/core';
 import { useI18n } from '@n8n/i18n';
 import { useTelemetry } from '@/app/composables/useTelemetry';
 
@@ -49,16 +50,6 @@ const urlOptions = computed(() => [
 	},
 ]);
 
-const visibleWebhookUrls = computed(() => {
-	return webhooksNode.value.filter((webhook) => {
-		if (typeof webhook.ndvHideUrl === 'string') {
-			return !workflowHelpers.getWebhookExpressionValue(webhook, 'ndvHideUrl');
-		}
-
-		return !webhook.ndvHideUrl;
-	});
-});
-
 const webhooksNode = computed(() => {
 	if (props.nodeTypeDescription?.webhooks === undefined) {
 		return [];
@@ -68,6 +59,105 @@ const webhooksNode = computed(() => {
 		(webhookData) => webhookData.restartWebhook !== true,
 	);
 });
+
+// Store resolved webhook data
+interface WebhookResolvedData {
+	url: string;
+	httpMethod: string;
+	isMethodVisible: boolean;
+	isVisible: boolean;
+}
+
+const resolvedWebhookData = computedAsync(async () => {
+	// Reference dependencies to ensure reactivity tracking
+	const webhooks = webhooksNode.value;
+	const urlFor = showUrlFor.value;
+	const node = props.node;
+
+	const newData = new Map<number, WebhookResolvedData>();
+
+	for (let index = 0; index < webhooks.length; index++) {
+		const webhook = webhooks[index];
+
+		// Check visibility
+		let isVisible = !webhook.ndvHideUrl;
+		if (typeof webhook.ndvHideUrl === 'string') {
+			const hideUrl = await workflowHelpers.getWebhookExpressionValue(webhook, 'ndvHideUrl');
+			isVisible = !hideUrl;
+		}
+
+		// Get URL
+		let url = '';
+		if (node) {
+			url = await workflowHelpers.getWebhookUrl(
+				webhook,
+				node,
+				isProductionOnly.value ? 'production' : urlFor,
+			);
+		}
+
+		// Check if method is visible
+		let isMethodVisible = !webhook.ndvHideMethod;
+		try {
+			const method = await workflowHelpers.getWebhookExpressionValue(webhook, 'httpMethod', false);
+			if (Array.isArray(method) && method.length !== 1) {
+				isMethodVisible = false;
+			} else if (typeof webhook.ndvHideMethod === 'string') {
+				const hideMethod = await workflowHelpers.getWebhookExpressionValue(
+					webhook,
+					'ndvHideMethod',
+				);
+				isMethodVisible = !hideMethod;
+			}
+		} catch (error) {
+			// Keep default isMethodVisible
+		}
+
+		// Get HTTP method
+		let httpMethod = '';
+		try {
+			const method = await workflowHelpers.getWebhookExpressionValue(webhook, 'httpMethod', false);
+			httpMethod = Array.isArray(method) ? method[0] : (method as string);
+		} catch (error) {
+			// Keep empty httpMethod
+		}
+
+		newData.set(index, {
+			url,
+			httpMethod,
+			isMethodVisible,
+			isVisible,
+		});
+	}
+
+	return newData;
+}, new Map<number, WebhookResolvedData>());
+
+const visibleWebhookUrls = computed(() => {
+	return webhooksNode.value.filter((_, index) => {
+		const data = resolvedWebhookData.value.get(index);
+		return data?.isVisible ?? false;
+	});
+});
+
+function getWebhookIndex(webhook: IWebhookDescription): number {
+	return webhooksNode.value.indexOf(webhook);
+}
+
+function getWebhookUrlDisplay(webhook: IWebhookDescription): string {
+	const index = getWebhookIndex(webhook);
+	return resolvedWebhookData.value.get(index)?.url ?? '';
+}
+
+function isWebhookMethodVisible(webhook: IWebhookDescription): boolean {
+	const index = getWebhookIndex(webhook);
+	return resolvedWebhookData.value.get(index)?.isMethodVisible ?? false;
+}
+
+function getWebhookHttpMethod(webhook: IWebhookDescription): string {
+	const index = getWebhookIndex(webhook);
+	return resolvedWebhookData.value.get(index)?.httpMethod ?? '';
+}
 
 const baseText = computed(() => {
 	const nodeType = props.nodeTypeDescription?.name;
@@ -136,40 +226,6 @@ function copyWebhookUrl(webhookData: IWebhookDescription): void {
 		pane: 'parameters',
 		type: `${showUrlFor.value} url`,
 	});
-}
-
-function getWebhookUrlDisplay(webhookData: IWebhookDescription): string {
-	if (props.node) {
-		return workflowHelpers.getWebhookUrl(
-			webhookData,
-			props.node,
-			isProductionOnly.value ? 'production' : showUrlFor.value,
-		);
-	}
-	return '';
-}
-
-function isWebhookMethodVisible(webhook: IWebhookDescription): boolean {
-	try {
-		const method = workflowHelpers.getWebhookExpressionValue(webhook, 'httpMethod', false);
-		if (Array.isArray(method) && method.length !== 1) {
-			return false;
-		}
-	} catch (error) {}
-
-	if (typeof webhook.ndvHideMethod === 'string') {
-		return !workflowHelpers.getWebhookExpressionValue(webhook, 'ndvHideMethod');
-	}
-
-	return !webhook.ndvHideMethod;
-}
-
-function getWebhookHttpMethod(webhook: IWebhookDescription): string {
-	const method = workflowHelpers.getWebhookExpressionValue(webhook, 'httpMethod', false);
-	if (Array.isArray(method)) {
-		return method[0];
-	}
-	return method;
 }
 
 watch(

@@ -8,9 +8,9 @@ import {
 	type FilterTypeCombinator,
 	type INode,
 	type NodeParameterValue,
-	type FilterOptionsValue,
 } from 'n8n-workflow';
 import { computed, reactive, watch } from 'vue';
+import { computedAsync } from '@vueuse/core';
 import { useNDVStore } from '@/features/ndv/shared/ndv.store';
 import {
 	DEFAULT_FILTER_OPTIONS,
@@ -100,30 +100,32 @@ const issues = computed(() => {
 	return ndvStore.activeNode?.issues?.parameters ?? {};
 });
 
-watch(
-	() => props.node?.parameters,
-	() => {
-		const typeOptions = props.parameter.typeOptions?.filter;
+const resolvedOptions = computedAsync(async () => {
+	// Reference props.node?.parameters to ensure reactivity tracking
+	void props.node?.parameters;
 
-		if (!typeOptions) {
-			return;
-		}
+	const typeOptions = props.parameter.typeOptions?.filter;
 
-		let newOptions: FilterOptionsValue = DEFAULT_FILTER_OPTIONS;
-		try {
-			newOptions = {
-				...DEFAULT_FILTER_OPTIONS,
-				...resolveParameter(typeOptions as unknown as NodeParameterValue),
-			};
-		} catch (error) {}
+	if (!typeOptions) {
+		return DEFAULT_FILTER_OPTIONS;
+	}
 
-		if (!isEqual(state.paramValue.options, newOptions)) {
-			state.paramValue.options = newOptions;
-			debouncedEmitChange();
-		}
-	},
-	{ immediate: true },
-);
+	try {
+		return {
+			...DEFAULT_FILTER_OPTIONS,
+			...(await resolveParameter(typeOptions as unknown as NodeParameterValue)),
+		};
+	} catch (error) {
+		return DEFAULT_FILTER_OPTIONS;
+	}
+}, DEFAULT_FILTER_OPTIONS);
+
+watch(resolvedOptions, (newOptions) => {
+	if (!isEqual(state.paramValue.options, newOptions)) {
+		state.paramValue.options = newOptions;
+		debouncedEmitChange();
+	}
+});
 
 watch(
 	() => props.value,

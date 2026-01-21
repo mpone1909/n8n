@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { computedAsync } from '@vueuse/core';
 import {
 	CHAT_TRIGGER_NODE_TYPE,
 	VIEWS,
@@ -128,31 +129,41 @@ const isWebhookNode = computed(() => {
 	return Boolean(node.value && node.value.type === WEBHOOK_NODE_TYPE);
 });
 
-const webhookHttpMethod = computed(() => {
-	if (!node.value || !nodeType.value?.webhooks?.length) {
-		return undefined;
-	}
+const webhookData = computedAsync(
+	async () => {
+		if (!node.value || !nodeType.value?.webhooks?.length) {
+			return {
+				httpMethod: undefined as string | undefined,
+				testUrl: undefined as string | undefined,
+			};
+		}
 
-	const httpMethod = workflowHelpers.getWebhookExpressionValue(
-		nodeType.value.webhooks[0],
-		'httpMethod',
-		false,
-	);
+		const httpMethod = await workflowHelpers.getWebhookExpressionValue(
+			nodeType.value.webhooks[0],
+			'httpMethod',
+			false,
+		);
 
-	if (Array.isArray(httpMethod)) {
-		return httpMethod.join(', ');
-	}
+		const testUrl = await workflowHelpers.getWebhookUrl(
+			nodeType.value.webhooks[0],
+			node.value,
+			'test',
+		);
 
-	return httpMethod;
-});
+		let formattedHttpMethod: string | undefined;
+		if (Array.isArray(httpMethod)) {
+			formattedHttpMethod = httpMethod.join(', ');
+		} else {
+			formattedHttpMethod = httpMethod as string | undefined;
+		}
 
-const webhookTestUrl = computed(() => {
-	if (!node.value || !nodeType.value?.webhooks?.length) {
-		return undefined;
-	}
+		return { httpMethod: formattedHttpMethod, testUrl };
+	},
+	{ httpMethod: undefined, testUrl: undefined },
+);
 
-	return workflowHelpers.getWebhookUrl(nodeType.value.webhooks[0], node.value, 'test');
-});
+const webhookHttpMethod = computed(() => webhookData.value.httpMethod);
+const webhookTestUrl = computed(() => webhookData.value.testUrl);
 
 const isWebhookBasedNode = computed(() => {
 	return Boolean(nodeType.value?.webhooks?.length);
