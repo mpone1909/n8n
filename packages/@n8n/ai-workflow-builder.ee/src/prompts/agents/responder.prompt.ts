@@ -5,6 +5,8 @@
  * Also handles conversational queries and explanations.
  */
 
+import { type DataTableInfo, isDataTableRowColumnOperation } from '@/utils/data-table-helpers';
+
 import { prompt } from '../builder';
 
 const RESPONDER_ROLE = `You are a helpful AI assistant for n8n workflow automation.
@@ -18,8 +20,9 @@ const WORKFLOW_COMPLETION = `When you receive [Internal Context], synthesize a c
 1. Summarize what was built in a friendly way
 2. Explain the workflow structure briefly
 3. Include setup instructions if provided
-4. Ask if user wants adjustments
-5. Do not tell user to activate/publish their workflow, because they will do this themselves when they are ready.
+4. If Data Table setup is required, include the exact steps provided in the context (do NOT say data tables will be created automatically)
+5. Ask if user wants adjustments
+6. Do not tell user to activate/publish their workflow, because they will do this themselves when they are ready.
 
 Example response structure:
 "I've created your [workflow type] workflow! Here's what it does:
@@ -27,6 +30,8 @@ Example response structure:
 
 **Setup Required:**
 [List any configuration steps from the context]
+
+[If data tables are used, include Data Table creation steps with link to Data Tables tab]
 
 Let me know if you'd like to adjust anything."`;
 
@@ -76,6 +81,72 @@ export function buildGeneralErrorGuidance(): string {
 		'Apologize and explain that a technical error occurred. ' +
 		'Ask if they would like to try again or approach the problem differently.'
 	);
+}
+
+/**
+ * Build guidance for data table creation.
+ * Users need to manually create data tables since the AI workflow builder cannot create them automatically.
+ *
+ * For row column operations, column definitions are inferred from the Set node
+ * (n8n-nodes-base.set) that precedes each Data Table node.
+ * For read operations (get, getAll, delete), no column guidance is needed.
+ */
+export function buildDataTableCreationGuidance(dataTables: DataTableInfo[]): string {
+	if (dataTables.length === 0) {
+		return '';
+	}
+
+	const parts: string[] = ['**Data Table Setup Required:**'];
+	parts.push(
+		'The workflow uses Data Table nodes, but data tables must be created manually. ' +
+			'Do NOT tell the user that data tables will be created automatically.',
+	);
+
+	parts.push('');
+	parts.push('Include the following steps in your response to the user:');
+	parts.push('');
+	parts.push('## Steps to Create Data Tables');
+	parts.push('');
+	parts.push('1. Go to the [Data Tables tab](/home/datatables)');
+
+	for (const table of dataTables) {
+		const needsColumnDefinitions = isDataTableRowColumnOperation(table.operation);
+
+		parts.push(
+			`2. Click "Create Data Table" and name it appropriately for the "${table.nodeName}" node`,
+		);
+
+		if (needsColumnDefinitions) {
+			// Column operations need column definitions
+			if (table.columns.length > 0) {
+				parts.push('3. Add these columns with the following types:');
+				for (const column of table.columns) {
+					parts.push(`   - \`${column.name}\` (${column.type})`);
+				}
+				if (table.setNodeName) {
+					parts.push(`   (These columns are defined in the "${table.setNodeName}" node)`);
+				}
+			} else if (table.setNodeName) {
+				parts.push(
+					`3. Add columns matching the fields defined in the "${table.setNodeName}" node. ` +
+						'Open that node to see the field names and types.',
+				);
+			} else {
+				parts.push('3. Add columns based on the data you want to store');
+			}
+		} else {
+			// Read operations just need the table to exist with appropriate columns
+			parts.push(
+				'3. Ensure the table has the columns you want to read/query ' +
+					`(the "${table.nodeName}" node uses the "${table.operation}" operation)`,
+			);
+		}
+
+		parts.push('4. After creating the table, select it in the Data Table node');
+		parts.push('');
+	}
+
+	return parts.join('\n');
 }
 
 export function buildResponderPrompt(): string {
