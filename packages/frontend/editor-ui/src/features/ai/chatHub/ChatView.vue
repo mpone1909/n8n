@@ -52,6 +52,7 @@ import {
 import { useI18n } from '@n8n/i18n';
 import { useCustomAgent } from '@/features/ai/chatHub/composables/useCustomAgent';
 import { useSettingsStore } from '@/app/stores/settings.store';
+import { hasRole } from '@/app/utils/rbac/checks';
 
 const router = useRouter();
 const route = useRoute();
@@ -67,6 +68,8 @@ const i18n = useI18n();
 const headerRef = useTemplateRef('headerRef');
 const inputRef = useTemplateRef('inputRef');
 const scrollableRef = useTemplateRef('scrollable');
+
+const welcomeScreenDismissed = ref(false);
 
 const scrollableSize = useElementSize(scrollableRef);
 
@@ -85,6 +88,14 @@ const canSelectTools = computed(
 	() =>
 		selectedModel.value?.model.provider === 'custom-agent' ||
 		!!selectedModel.value?.metadata.capabilities.functionCalling,
+);
+
+const showWelcomeScreen = computed(
+	() =>
+		!welcomeScreenDismissed.value &&
+		chatStore.sessionsReady &&
+		(chatStore.sessions.ids?.length ?? 0) === 0 &&
+		(!settingsStore.isChatFeatureEnabled || !hasRole(['global:chatUser'])),
 );
 
 const { arrivedState, measure } = useScroll(scrollContainerRef, {
@@ -624,6 +635,7 @@ function onFilesDropped(files: File[]) {
 		</div>
 
 		<ChatConversationHeader
+			v-if="!showWelcomeScreen"
 			ref="headerRef"
 			:selected-model="selectedModel"
 			:credentials="credentialsByProvider"
@@ -642,11 +654,17 @@ function onFilesDropped(files: File[]) {
 			as-child
 			:class="$style.scrollArea"
 		>
-			<div :class="$style.scrollable" ref="scrollable">
+			<div ref="scrollable" :class="$style.scrollable">
 				<ChatStarter
 					v-if="isNewSession"
 					:class="$style.starter"
 					:is-mobile-device="isMobileDevice"
+					:show-welcome-screen="showWelcomeScreen"
+					:selected-agent="selectedModel"
+					@start-new-chat="
+						welcomeScreenDismissed = true;
+						inputRef?.focus();
+					"
 				/>
 
 				<div v-else role="log" aria-live="polite" :class="$style.messageList">
@@ -678,7 +696,7 @@ function onFilesDropped(files: File[]) {
 					/>
 				</div>
 
-				<div :class="$style.promptContainer">
+				<div v-if="!showWelcomeScreen" :class="$style.promptContainer">
 					<N8nIconButton
 						v-if="!arrivedState.bottom && !isNewSession"
 						type="secondary"
@@ -726,7 +744,7 @@ function onFilesDropped(files: File[]) {
 	flex-direction: column;
 	align-items: stretch;
 	justify-content: start;
-	gap: var(--spacing--2xl);
+	gap: var(--spacing--xl);
 
 	.isNewSession & {
 		justify-content: center;
