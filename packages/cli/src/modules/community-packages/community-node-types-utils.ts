@@ -1,6 +1,6 @@
-import type { INodeTypeDescription } from 'n8n-workflow';
+import type { IDataObject, INodeTypeDescription } from 'n8n-workflow';
 
-import { paginatedRequest } from './strapi-utils';
+import { paginatedRequest, type PaginationRequestOptions } from './strapi-utils';
 
 export type StrapiCommunityNodeType = {
 	authorGithubUrl: string;
@@ -21,16 +21,48 @@ export type StrapiCommunityNodeType = {
 	nodeVersions?: Array<{ npmVersion: string; checksum: string }>;
 };
 
+export type CommunityNodesMetadata = Pick<
+	StrapiCommunityNodeType,
+	'name' | 'npmVersion' | 'updatedAt'
+> & {
+	id: number;
+};
+
 const N8N_VETTED_NODE_TYPES_STAGING_URL = 'https://api-staging.n8n.io/api/community-nodes';
 const N8N_VETTED_NODE_TYPES_PRODUCTION_URL = 'https://api.n8n.io/api/community-nodes';
 
+function getUrl(environment: 'staging' | 'production'): string {
+	return environment === 'production'
+		? N8N_VETTED_NODE_TYPES_PRODUCTION_URL
+		: N8N_VETTED_NODE_TYPES_STAGING_URL;
+}
+
 export async function getCommunityNodeTypes(
 	environment: 'staging' | 'production',
+	qs: { filters?: IDataObject; fields?: string[] } = {},
+	options?: PaginationRequestOptions,
 ): Promise<StrapiCommunityNodeType[]> {
-	const url =
-		environment === 'production'
-			? N8N_VETTED_NODE_TYPES_PRODUCTION_URL
-			: N8N_VETTED_NODE_TYPES_STAGING_URL;
+	const url = getUrl(environment);
+	const params = {
+		...qs,
+		pagination: {
+			page: 1,
+			pageSize: 25,
+		},
+	};
+	return await paginatedRequest<StrapiCommunityNodeType>(url, params, options);
+}
 
-	return await paginatedRequest<StrapiCommunityNodeType>(url);
+export async function getCommunityNodesMetadata(
+	environment: 'staging' | 'production',
+): Promise<CommunityNodesMetadata[]> {
+	const url = getUrl(environment);
+	const params = {
+		fields: ['npmVersion', 'name', 'updatedAt'],
+		pagination: {
+			page: 1,
+			pageSize: 500,
+		},
+	};
+	return await paginatedRequest<CommunityNodesMetadata>(url, params, { includeEntryId: true });
 }
